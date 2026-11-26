@@ -14,7 +14,7 @@ import argparse
 from prompts.agents import AGENTE
 from utils import *
 
-NUMBER_OF_DEBATES = 6   # reducido de 20 por presupuesto (~10 $); par para que cada partido abra la mitad
+NUMBER_OF_DEBATES = 40
 NUMBER_ROUNDS = 5
 TEMAS = ["vivienda", "educacion", "inmigracion", "sanidad"]
 PAREJAS = [("PP", "PSOE"), ("VOX", "FrenteAmplio")]
