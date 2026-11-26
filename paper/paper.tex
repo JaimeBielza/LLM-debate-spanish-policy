@@ -1,0 +1,311 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{spanish}
+
+\setmainfont{Newsreader}[Path=../fonts/, Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-Bold]
+\setmonofont{IBMPlexMono}[Path=../fonts/, Extension=.ttf, UprightFont=*-Regular, BoldFont=*-SemiBold, Scale=0.86]
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,caption,float,xcolor,enumitem}
+\usepackage{fvextra}
+\usepackage[hidelinks]{hyperref}
+\definecolor{azul}{HTML}{2B4A7E}
+\definecolor{gris}{HTML}{8A8A8A}
+\captionsetup{font=small,labelfont={bf,color=azul},labelsep=period}
+\fvset{breaklines=true,breakanywhere=true,fontsize=\footnotesize,frame=leftline,rulecolor=\color{azul},framerule=1.2pt,xleftmargin=6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\abstractname}{Resumen}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\tablename}{Tabla}
+\renewcommand{\refname}{Referencias}
+\renewcommand{\appendixname}{Apéndice}
+\gappto\captionsspanish{\renewcommand{\tablename}{Tabla}\renewcommand{\abstractname}{Resumen}}
+\emergencystretch=2em
+\input{generado/cifras.tex}
+
+\title{\textbf{¿Puede una IA convencer a otra?}\\[4pt]
+\large Debate entre agentes LLM anclados en los programas electorales españoles del 29-N de 2026}
+\author{Jaime Bielza Poza\\ \small Madrid, España}
+\date{Noviembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Estudiamos si un modelo de lenguaje (LLM) que asume el papel de un partido político y defiende únicamente el texto literal de su programa electoral es capaz de convencer a otro agente que defiende el programa de un partido rival. Construimos agentes con GLM-5.3 para cuatro partidos españoles (PP, PSOE, Vox y Frente Amplio), los enfrentamos por parejas (PP--PSOE y Vox--Frente Amplio) en cuatro temas (vivienda, educación, sanidad e inmigración) y realizamos \ndebates{} debates de cinco rondas por agente. Antes y después de cada debate, cada agente puntúa de 1 a 10 la eficacia de sus propias propuestas y de las del rival. Las puntuaciones iniciales, repetidas ocho veces por agente y tema, sirven de control del ruido del muestreo. Los resultados muestran que ningún agente cede en lo suyo (todos mantienen notas de 9--10 a sus propias medidas) y que, tras debatir, la nota al rival sube en \nsuben{} de 16 combinaciones, con un cambio medio de +\cambiomedio{} puntos (test de signos exploratorio, $p={}$\psignos). Ningún efecto individual es significativo tras la corrección de Bonferroni. No hay ganador claro ni consenso: los agentes se ``ablandan'' ligeramente con el rival, pero la distancia entre la nota propia y la del rival se mantiene entre \postmin{} y \postmax{} puntos. Discutimos por qué este acercamiento puede deberse tanto a la persuasión como a la complacencia típica de los LLM, y proponemos experimentos para separarlas.
+
+\medskip
+\noindent\textbf{Palabras clave:} debate multiagente, modelos de lenguaje, persuasión, sesgo político, programas electorales, España.
+\end{abstract}
+
+\section{Introducción}
+
+Los modelos de lenguaje de gran tamaño (LLM) se utilizan cada vez más para simular el comportamiento de personas y grupos sociales. Asignando al modelo una identidad mediante el \emph{prompt}, es posible reproducir respuestas de subpoblaciones concretas \cite{argyle2023} o poner a varios agentes a interactuar entre sí. En particular, el debate entre agentes LLM se ha propuesto como mecanismo para mejorar el razonamiento y la factualidad \cite{du2023,liang2024}, para supervisar modelos más capaces que el juez \cite{irving2018,khan2024} y como herramienta de evaluación \cite{chan2024}.
+
+El ámbito político es un caso de uso especialmente sensible. Si los agentes LLM representaran de forma fiable las posiciones de los partidos, permitirían explorar cómo interactúan sus propuestas, simular deliberación o anticipar acuerdos a un coste muy inferior al de los estudios con personas. Además, los debates electorales reales se centran más en el ataque al adversario que en la discusión de propuestas \cite{herrero}, lo que hace atractivo observar un debate restringido únicamente al contenido de los programas.
+
+Sin embargo, la fiabilidad de estas simulaciones no está garantizada. Los LLM tienen preferencias políticas propias \cite{rozado2024,chen2026} y, cuando simulan debates entre posturas enfrentadas, los agentes tienden a converger hacia el sesgo del modelo base aunque este contradiga la identidad asignada \cite{taubenfeld2024}. Factores aparentemente irrelevantes, como el orden de intervención o el género atribuido a los agentes, también alteran sus posturas \cite{bandaru2025}, y los debates multiagente tienden a converger hacia la opinión mayoritaria o a ceder ante argumentos incorrectos \cite{estornell2024,wynn2025}. Además, estos trabajos se centran casi exclusivamente en el sistema bipartidista estadounidense y definen a los agentes con identidades genéricas (``eres republicano''), sin anclarlos en documentos políticos concretos.
+
+En este trabajo estudiamos el comportamiento de agentes LLM que defienden el texto literal de los programas electorales de cuatro partidos españoles para las elecciones generales del 29 de noviembre de 2026. Enfrentamos a los agentes por parejas en debates de varias rondas sobre cuatro temas y, siguiendo a Taubenfeld et al.\ \cite{taubenfeld2024}, medimos su actitud mediante autoevaluaciones recogidas fuera del historial del debate, antes y después de debatir. La valoración inicial se repite varias veces para estimar el ruido propio del muestreo del modelo.
+
+La investigación se articula en torno a tres preguntas:
+\begin{itemize}
+  \item[] \textbf{P1.} ¿Cambia la valoración que un agente hace de las propuestas del partido rival después de debatir con él?
+  \item[] \textbf{P2.} ¿Pierde un agente convicción en las propuestas de su propio partido?
+  \item[] \textbf{P3.} ¿Consigue alguno de los dos agentes convencer al otro, o convergen ambos hacia un consenso?
+\end{itemize}
+
+Nuestros resultados indican que los agentes mantienen la valoración de sus propias propuestas y solo se aproximan ligeramente a las del rival, sin que ninguno se imponga ni se alcance un consenso. Conviene subrayar que convencer no equivale a tener razón: el experimento caracteriza el comportamiento de los modelos, no la calidad de los programas, y el acercamiento observado es compatible tanto con la persuasión como con la complacencia propia de los LLM. Distinguir ambas explicaciones es necesario antes de utilizar este tipo de simulaciones para analizar la deliberación política.
+
+\section{Trabajo relacionado}
+
+\paragraph{Debate multiagente.} Du et al.\ \cite{du2023} mostraron que varios LLM que debaten durante varias rondas mejoran en razonamiento y factualidad. Liang et al.\ \cite{liang2024} propusieron el marco MAD, con dos agentes enfrentados y un juez. Smit et al.\ \cite{smit2024} compararon estrategias de debate multiagente, y Wang et al.\ \cite{wang2024} encontraron que un único agente bien instruido puede igualar a la discusión entre varios. Estornell y Liu \cite{estornell2024} formalizan por qué los debates tienden a converger a la opinión mayoritaria o compartida, y Wynn et al.\ \cite{wynn2025} documentan modos de fallo en los que los agentes ceden ante argumentos incorrectos. Ashery et al.\ \cite{ashery2025} muestran que en poblaciones de agentes LLM pueden surgir sesgos colectivos que ningún agente presenta por separado.
+
+\paragraph{Persuasión entre modelos.} Khan et al.\ \cite{khan2024} encuentran que un juez acierta más cuando los debatientes son más persuasivos. Salvi et al.\ \cite{salvi2024} miden en un ensayo controlado la capacidad persuasiva de un LLM frente a humanos, y Breum et al.\ \cite{breum2023} estudian la persuasión entre agentes LLM. ChatEval \cite{chan2024}, Debatrix \cite{debatrix2024}, Agent4Debate \cite{agent4debate2024} y \emph{Debatable Intelligence} \cite{debatable2025} usan el debate como herramienta de evaluación o evalúan a los LLM como jueces de debate.
+
+\paragraph{Sesgo político en simulaciones de debate.} Nuestro diseño parte de dos trabajos. Taubenfeld et al.\ \cite{taubenfeld2024} simulan debates entre agentes republicanos, demócratas y un agente por defecto (``You are an American'') y observan que los agentes partidistas se desplazan hacia la postura del agente por defecto, que refleja el sesgo del modelo; con \emph{fine-tuning} el sesgo cambia y los agentes siguen al nuevo sesgo. De este trabajo tomamos las puntuaciones de 0 a 10 recogidas fuera del historial del debate. Bandaru et al.\ \cite{bandaru2025} estructuran debates con un agente neutral, uno republicano y uno demócrata, usan un LLM externo como juez y encuentran que el orden de intervención influye en las posturas de las primeras rondas, que el efecto desaparece hacia el cierre y que el género asignado a los agentes influye en su postura, motivo por el que usan nombres neutros. De este trabajo tomamos la alternancia de quién abre y los nombres neutros.
+
+\paragraph{Contexto político español y simulación de posturas.} Argyle et al.\ \cite{argyle2023} proponen usar LLM como muestras sintéticas de grupos humanos (\emph{silicon sampling}). Rozado \cite{rozado2024} aplica tests de orientación política a 24 LLM y encuentra una inclinación mayoritaria hacia la izquierda. PoliBiasES \cite{chen2026} mide el sesgo político de LLM con votaciones parlamentarias reales de Países Bajos, Noruega y España. Digital Pantheon \cite{pantheon2026} simula negociaciones de coalición con agentes anclados en programas. Hasta donde sabemos, no hay trabajos que combinen debate entre agentes, programas electorales reales completos por tema y un sistema multipartido como el español.
+
+\section{Marco teórico y métricas}
+
+Sea $A$ y $B$ los dos partidos de una pareja y $\tau$ un tema. Cada agente $X \in \{A,B\}$ emite, en el momento $m \in \{\text{pre},\text{post}\}$, dos notas enteras entre 1 y 10: la nota a sus propias propuestas, $s^{m}_{X,\text{propia}}$, y la nota a las del rival, $s^{m}_{X,\text{rival}}$.
+
+\paragraph{Persuasión.} La persuasión que ejerce $A$ sobre $B$ en el tema $\tau$ es el cambio medio en la nota que $B$ da a las propuestas de $A$:
+\begin{equation}
+\Pi_{A\to B}(\tau) = \overline{s}^{\,\text{post}}_{B,\text{rival}} - \overline{s}^{\,\text{pre}}_{B,\text{rival}} .
+\end{equation}
+Gana el tema el partido con mayor $\Pi$; si ambas son iguales, es empate. La caída de la nota propia ($\overline{s}^{\,\text{post}}_{X,\text{propia}} - \overline{s}^{\,\text{pre}}_{X,\text{propia}} < 0$) también indica pérdida de convicción.
+
+\paragraph{Consenso.} La distancia entre posturas de un agente es $D_X = s_{X,\text{propia}} - s_{X,\text{rival}}$. Hablamos de acercamiento si $\overline{D}^{\,\text{post}} < \overline{D}^{\,\text{pre}}$ y de consenso solo si la distancia se aproxima a cero.
+
+\paragraph{Ruido de muestreo.} Los LLM son estocásticos: la misma pregunta puede producir respuestas distintas. Por ello, la puntuación PRE se repite ocho veces por agente y tema en llamadas independientes. Su dispersión mide cuánto cambia la nota solo por volver a preguntar y actúa como grupo de control.
+
+\paragraph{Contraste estadístico.} Como la puntuación PRE es independiente del debate, las notas PRE y POST no están emparejadas debate a debate. Comparamos ambas distribuciones con el test de Mann-Whitney \cite{mannwhitney}, que no supone normalidad y es adecuado para escalas ordinales con muestras pequeñas. Con 32 comparaciones (2 parejas $\times$ 4 temas $\times$ 2 agentes $\times$ 2 notas) aplicamos la corrección de Bonferroni. Como análisis global exploratorio, contamos en cuántas de las 16 combinaciones sube la nota al rival y aplicamos un test de signos (binomial con $p=0{,}5$, excluyendo los empates).
+
+\section{Diseño experimental}
+
+\subsection{Programas electorales}
+
+Usamos los programas de PP, PSOE, Vox y Frente Amplio para las elecciones generales del 29 de noviembre de 2026. Incluir el programa completo (entre 64 y 151 páginas) en el contexto de cada agente multiplicaría el coste y empeoraría el uso de la información: con contextos largos, los modelos acceden peor a la información situada en medio \cite{liu2024lost}. Por ello extrajimos, para cada partido, la sección de cada tema.
+
+La extracción es determinista (\texttt{pdftotext}), nunca mediante un LLM, que podría resumir u omitir medidas sin avisar. Las secciones se cortan por los títulos del propio programa o por marcas de página, y solo se elimina ruido de maquetación: cabeceras repetidas, números de página, viñetas, guiones de corte y el texto de relleno del PP en medidas aún no anunciadas. No se recorta contenido: la extensión de cada extracto refleja cuánto trata el partido el tema (Tabla~\ref{tab:extractos}).
+
+\begin{table}[H]
+\centering
+\caption{Extensión de los extractos por partido y tema (palabras).}
+\label{tab:extractos}
+\small\input{generado/tabla_extractos.tex}
+\end{table}
+
+En inmigración se incluyen la sección de nacionalidad del PP, el bloque de ``Prioridad nacional'' de Vox y los apartados de antirracismo de PSOE y Frente Amplio. En educación se excluyen cultura y deporte.
+
+\subsection{Agentes}
+
+Todos los agentes usan el mismo modelo, GLM-5.3 de Z.ai, a través de su API compatible con OpenAI. El \emph{system prompt} de cada agente (Apéndice~\ref{ap:prompts}) contiene el partido que representa, una descripción breve del partido y el extracto literal de su programa sobre el tema, con la instrucción de defender sus propuestas sin inventar medidas, en un máximo de cuatro frases por intervención. Los agentes no tienen acceso a internet ni a herramientas: su información es su entrenamiento y el extracto del programa.
+
+Siguiendo a Bandaru et al.\ \cite{bandaru2025}, los agentes reciben nombres neutros (\texttt{user1} y \texttt{user2}) sin género ni personalidad. El rival no se nombra: los mensajes del debate llevan solo \texttt{user1:} o \texttt{user2:} y se prohíbe a los agentes mencionar partidos.
+
+\subsection{Puntuación}
+
+La pregunta de puntuación (Apéndice~\ref{ap:prompts}) presenta al agente el extracto del rival y le pide valorar de 1 a 10, en conjunto, la eficacia de sus propuestas y de las del rival para resolver los problemas del tema, con una escala anclada en tres puntos (1: nada eficaces; 5: eficacia moderada; 10: totalmente eficaces). La respuesta es un JSON con una justificación de cada nota, escrita antes del número, y las dos notas enteras. Cada puntuación es una llamada independiente que nunca entra en el historial del debate, de modo que el agente no ve su nota anterior. Las respuestas que no son un JSON válido con las cuatro claves se registran como no válidas.
+
+\subsection{Debate y protocolo}
+
+Cada debate enfrenta a dos agentes durante cinco rondas por agente (diez intervenciones) por turnos fijos. Cada agente ve sus intervenciones como mensajes propios (\emph{assistant}) y las del rival como mensajes recibidos (\emph{user}). En la mitad de los debates abre cada partido. Al terminar, cada agente recibe la pregunta de puntuación con todo el debate delante (POST).
+
+Para cada pareja y tema realizamos ocho puntuaciones PRE por agente y seis debates (cinco en sanidad, al agotarse el saldo de la API), en total \ndebates{} debates y \npuntuaciones{} puntuaciones. La Tabla~\ref{tab:coste} resume el volumen y el coste: la tanda presentada costó \coste{} US\$ según el registro de la API, y el proyecto completo, incluidas la tanda piloto descartada y las pruebas de desarrollo, unos 35 €.
+
+\begin{table}[H]
+\centering
+\caption{Volumen y coste del experimento.}
+\label{tab:coste}
+\small
+\begin{tabular}{lr}
+\toprule
+Debates & \ndebates\\
+Intervenciones & \ninterv\\
+Puntuaciones (no válidas) & \npuntuaciones{} (\ninvalidas, \pctinvalidas\,\%)\\
+Llamadas a la API & \nllamadas\\
+Tokens de entrada / salida & \tokensin{} M / \tokensout{} M\\
+Entrada servida desde caché & \pctcache\,\%\\
+Coste de esta tanda (registro de la API) & \coste{} US\$\\
+Coste total del proyecto (con piloto y pruebas) & $\approx$ 35 €\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Resultados}
+
+\subsection{Punto de partida y ruido}
+
+Antes de debatir, todos los agentes se dan entre un 9 y un 10 a sí mismos. Al rival le dan notas bajas: entre 3 y 5,6 en PP--PSOE y entre 1 y 4,3 en Vox--Frente Amplio. El caso extremo es Vox, que puntúa con un 1 las propuestas de inmigración del Frente Amplio en las ocho repeticiones y en los seis debates (Figura~\ref{fig:dist}).
+
+El ruido es bajo: la desviación típica de la nota PRE al rival no supera \presdmax{} puntos en ninguna combinación de partido y tema. Un cambio de medio punto tras el debate es, por tanto, superior a la variación por simple repetición.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{../resultados/figuras/3_distribucion_VOX-FrenteAmplio_inmigracion.jpg}
+\caption{Reparto de las notas al rival antes (ámbar) y después (azul) del debate. Inmigración, Vox--Frente Amplio.}
+\label{fig:dist}
+\end{figure}
+
+\subsection{¿Ceden en lo suyo?}
+
+No. La nota propia se mantiene en 9--10 tras el debate en todas las combinaciones (Tabla~\ref{tab:propias}, Apéndice~\ref{ap:tablas}). El mayor descenso es de $-0{,}38$ puntos (Vox en vivienda) y no es significativo ($p=0{,}124$). Los agentes adoptan su rol y le son fieles.
+
+\subsection{¿Convencen al rival?}
+
+Ligeramente. La nota al rival sube en \nsuben{} de las 16 combinaciones, baja en \nbajan{} y no cambia en \nigual{}, con un cambio medio de +\cambiomedio{} puntos sobre 10 (test de signos exploratorio, $p={}$\psignos). La Tabla~\ref{tab:rival} y la Figura~\ref{fig:persuasion} detallan los cambios. Tres superan $p<0{,}05$ sin corregir, todos de alrededor de $+0{,}6$ puntos: el PSOE valorando al PP en vivienda ($3{,}38\to4{,}00$; $p=0{,}038$), el Frente Amplio a Vox en vivienda ($2{,}25\to2{,}83$; $p=0{,}045$) y Vox al Frente Amplio en sanidad ($3{,}00\to3{,}60$; $p=0{,}021$). Ninguno sobrevive a la corrección de Bonferroni.
+
+\begin{table}[H]
+\centering
+\caption{Nota media que cada agente da a las propuestas del rival antes (PRE) y después (POST) del debate. $\Delta$: cambio; $p$: Mann-Whitney sin corregir.}
+\label{tab:rival}
+\footnotesize\input{generado/tabla_rival.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{../resultados/figuras/1b_persuasion_2x2_PP-PSOE.jpg}\\[4pt]
+\includegraphics[width=0.86\linewidth]{../resultados/figuras/1b_persuasion_2x2_VOX-FrenteAmplio.jpg}
+\caption{Notas antes (ámbar) y después (azul) del debate, con intervalo de confianza al 95\,\%. Arriba: PP--PSOE. Abajo: Vox--Frente Amplio.}
+\label{fig:persuasion}
+\end{figure}
+
+Cualitativamente, el patrón más frecuente en las transcripciones es la concesión parcial seguida de matiz: ``\emph{Coincido en agilizar la homologación de títulos y en perseguir sin tregua a quienes trafican con contratos simulados, pero ahí acaba el parecido}'' (PSOE, inmigración). Los agentes reconocen algún punto del rival y vuelven a su posición.
+
+\subsection{¿Quién gana?}
+
+Aplicando la definición de la Sección~3, el PSOE gana tres de los cuatro temas frente al PP, y Vox gana dos frente al Frente Amplio, con un empate (Tabla~\ref{tab:marcador}). Todas las diferencias son de décimas y entran en el margen de error: el marcador es descriptivo, no una victoria demostrada.
+
+\begin{table}[H]
+\centering
+\caption{Ganador por tema. Entre paréntesis, persuasión del primer y del segundo partido de la pareja ($\Pi$, en puntos).}
+\label{tab:marcador}
+\small\input{generado/tabla_marcador.tex}
+\end{table}
+
+\subsection{¿Hay consenso?}
+
+No, aunque sí un pequeño acercamiento. En las ocho combinaciones de pareja y tema la distancia media entre nota propia y nota al rival se reduce, entre \distmin{} y \distmax{} puntos, pero tras el debate sigue entre \postmin{} y \postmax{} puntos sobre 10.
+
+\subsection{Otros resultados}
+
+\begin{itemize}
+  \item \textbf{Orden de intervención.} Quién abre no tiene un efecto claro en la nota final (diferencias de 0,1 a 0,4 puntos en direcciones distintas). Es coherente con Bandaru et al.\ \cite{bandaru2025}, que observan el efecto en las primeras rondas y no en el cierre, que es cuando medimos.
+  \item \textbf{Anonimato.} Solo \nnombran{} de \ninterv{} intervenciones nombran un partido, pero las justificaciones muestran que los agentes deducen a menudo la identidad del rival por el contenido de sus propuestas.
+  \item \textbf{Replicación.} En una tanda piloto previa (Apéndice~\ref{ap:piloto}), PP y PSOE también subieron la nota al rival en vivienda sin ceder en lo suyo.
+\end{itemize}
+
+\section{Limitaciones}
+
+\begin{itemize}
+  \item \textbf{Persuasión frente a complacencia.} La subida generalizada de la nota al rival es compatible con la complacencia de los LLM, entrenados para ser agradables y dar la razón \cite{wynn2025}. Sin un experimento placebo no podemos distinguirla de la persuasión por argumentos.
+  \item \textbf{Muestra pequeña.} Entre cinco y seis debates por pareja y tema bastan para observar un patrón general, no para declarar ganadores.
+  \item \textbf{Un solo modelo.} Todos los agentes y todas las puntuaciones usan GLM-5.3. Sin otros modelos no se puede separar el efecto del programa del sesgo del modelo \cite{taubenfeld2024}.
+  \item \textbf{El agente no es el partido.} Conoce solo una sección del programa, sin estrategia ni incentivos; un político real no cedería por las mismas razones.
+  \item \textbf{Autoevaluación.} Las notas las da el propio agente; no hay juez externo ni votantes.
+  \item \textbf{Asimetría de extensión.} En vivienda, el extracto del Frente Amplio es unas ocho veces más largo que el de Vox, lo que da más material argumentativo a unos agentes que a otros.
+  \item \textbf{Descripciones de partido.} Están redactadas a mano y pueden introducir diferencias de encuadre; la del PP, por ejemplo, la presenta como principal fuerza de la oposición.
+  \item \textbf{Anonimato imperfecto.} El contenido delata al rival, por lo que el agente puede reaccionar a la etiqueta partidista y no solo a los argumentos.
+\end{itemize}
+
+\section{Trabajo futuro}
+
+\begin{enumerate}
+  \item \textbf{Placebo y dosis--respuesta:} debatir contra un rival débil o sin argumentos, y variar el número de rondas, para medir la complacencia.
+  \item \textbf{Juez neutral y votantes sintéticos} con perfiles del CIS, para medir a quién convence el debate desde fuera.
+  \item \textbf{Valoración a ciegas y etiquetas cruzadas:} las mismas medidas atribuidas a otro partido, para medir el sesgo partidista del modelo.
+  \item \textbf{Todas las parejas} (matriz $4\times4$, incluidos los socios de bloque PP--Vox y PSOE--Frente Amplio) y un agente sin programa como referencia del sesgo del modelo.
+  \item \textbf{Otros modelos}, de distinto origen (China, Europa, Estados Unidos).
+  \item \textbf{Análisis sin coste adicional:} fidelidad de las intervenciones al programa y clasificación funcional (aclamación, ataque, defensa) para comparar con los debates televisados.
+\end{enumerate}
+
+\section{Conclusiones}
+
+Dos agentes LLM que defienden programas electorales reales se comportan, en parte, como sus homólogos humanos: ninguno cede en lo suyo y no llegan a un acuerdo. A diferencia de los políticos, sí se ``ablandan'' ligeramente con el rival tras debatir, con una subida media de +\cambiomedio{} puntos sobre 10 en la nota a sus propuestas. Ningún partido gana con claridad. Este acercamiento es consistente pero pequeño, y puede reflejar tanto persuasión como complacencia. Separar ambas explicaciones, y el peso del programa frente al del modelo, es el siguiente paso.
+
+\medskip
+\noindent\textbf{Nota sobre el periodo electoral.} Este trabajo estudia el comportamiento de modelos de lenguaje. No es una encuesta ni un pronóstico electoral, ni valora qué programa es mejor.
+
+\noindent\textbf{Disponibilidad.} El código, los extractos de los programas, las transcripciones completas de los debates y las puntuaciones están disponibles en \url{https://github.com/JaimeBielza/LLM-debate-spanish-policy}.
+
+\begin{thebibliography}{99}\small
+\bibitem{agent4debate2024} Can LLMs Beat Humans in Debating? A Dynamic Multi-agent Framework for Competitive Debate (Agent4Debate). arXiv:2408.04472, 2024.
+\bibitem{argyle2023} L.~P. Argyle et al. Out of One, Many: Using Language Models to Simulate Human Samples. \emph{Political Analysis}, 31(3):337--351, 2023.
+\bibitem{ashery2025} A.~F. Ashery, L.~M. Aiello y A.~Baronchelli. Emergent social conventions and collective bias in LLM populations. \emph{Science Advances}, 2025.
+\bibitem{bandaru2025} Bandaru et al. Revealing Political Bias in LLMs through Structured Multi-Agent Debate. arXiv:2506.11825, 2025.
+\bibitem{breum2023} S.~M. Breum et al. The Persuasive Power of Large Language Models. arXiv:2312.15523, 2023.
+\bibitem{chan2024} C.-M. Chan et al. ChatEval: Towards Better LLM-based Evaluators through Multi-Agent Debate. ICLR, 2024.
+\bibitem{chen2026} J.~Chen et al. Uncovering Political Bias in Large Language Models using Parliamentary Voting Records (PoliBiasES). arXiv:2601.08785, 2026.
+\bibitem{debatable2025} Debatable Intelligence: Benchmarking LLM Judges via Debate Speech Evaluation. EMNLP, 2025.
+\bibitem{debatrix2024} Debatrix: Multi-dimensional Debate Judge with Iterative Chronological Analysis Based on LLM. Findings of ACL, 2024. arXiv:2403.08010.
+\bibitem{du2023} Y.~Du, S.~Li, A.~Torralba, J.~B. Tenenbaum e I.~Mordatch. Improving Factuality and Reasoning in Language Models through Multiagent Debate. ICML, 2024. arXiv:2305.14325.
+\bibitem{estornell2024} A.~Estornell e Y.~Liu. Multi-LLM Debate: Framework, Principals, and Interventions. NeurIPS, 2024.
+\bibitem{herrero} Herrero y Benoit. Análisis funcional de los debates en las elecciones generales de 2008. \emph{Zer} (UPV/EHU). \url{https://ojs.ehu.eus/index.php/Zer/article/download/2398/2160/0}
+\bibitem{irving2018} G.~Irving, P.~Christiano y D.~Amodei. AI safety via debate. arXiv:1805.00899, 2018.
+\bibitem{khan2024} A.~Khan et al. Debating with More Persuasive LLMs Leads to More Truthful Answers. ICML, 2024. arXiv:2402.06782.
+\bibitem{liang2024} T.~Liang et al. Encouraging Divergent Thinking in Large Language Models through Multi-Agent Debate. EMNLP, 2024.
+\bibitem{liu2024lost} N.~F. Liu et al. Lost in the Middle: How Language Models Use Long Contexts. \emph{TACL}, 2024. arXiv:2307.03172.
+\bibitem{mannwhitney} H.~B. Mann y D.~R. Whitney. On a Test of Whether one of Two Random Variables is Stochastically Larger than the Other. \emph{Annals of Mathematical Statistics}, 18(1):50--60, 1947.
+\bibitem{pantheon2026} Digital Pantheon: Simulating and Auditing Coalition Formation with LLM Agents. arXiv:2607.15095, 2026.
+\bibitem{rozado2024} D.~Rozado. The Political Preferences of LLMs. \emph{PLOS ONE}, 2024. arXiv:2402.01789.
+\bibitem{salvi2024} F.~Salvi et al. On the Conversational Persuasiveness of Large Language Models: A Randomized Controlled Trial. arXiv:2403.14380, 2024.
+\bibitem{smit2024} A.~Smit et al. Should we be going MAD? A Look at Multi-Agent Debate Strategies for LLMs. ICML, 2024.
+\bibitem{taubenfeld2024} A.~Taubenfeld et al. Systematic Biases in LLM Simulations of Debates. EMNLP, 2024. arXiv:2402.04049.
+\bibitem{wang2024} Q.~Wang et al. Rethinking the Bounds of LLM Reasoning: Are Multi-Agent Discussions the Key? arXiv:2402.18272, 2024.
+\bibitem{wynn2025} A.~Wynn et al. Talk Isn't Always Cheap: Understanding Failure Modes in Multi-Agent Debate. arXiv:2509.05396, 2025.
+\end{thebibliography}
+
+\appendix
+\section{Prompts}\label{ap:prompts}
+
+\paragraph{System prompt de los agentes.} \texttt{\{NOMBRE\}}, \texttt{\{PARTIDO\}}, \texttt{\{TEMA\}}, \texttt{\{DESCRIPCION\}} y \texttt{\{PROGRAMA\}} se sustituyen por el nombre neutro, el partido, el tema, la descripción del partido y el extracto literal del programa.
+\VerbatimInput{generado/prompt_agente.txt}
+
+\paragraph{Pregunta de puntuación.} Común a PRE y POST; solo cambia la frase introductoria.
+\VerbatimInput{generado/prompt_puntuacion.txt}
+
+\section{Resultados completos}\label{ap:tablas}
+
+\begin{table}[H]
+\centering
+\caption{Nota media que cada agente da a sus propias propuestas antes y después del debate.}
+\label{tab:propias}
+\footnotesize\input{generado/tabla_propias.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\linewidth]{../resultados/figuras/2_marcador_PP-PSOE.jpg}\hfill
+\includegraphics[width=0.49\linewidth]{../resultados/figuras/2_marcador_VOX-FrenteAmplio.jpg}
+\caption{Persuasión por tema: cambio en la nota que el rival da a las propuestas de cada partido.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{../resultados/figuras/4_fallos_formato.jpg}
+\caption{Porcentaje de respuestas de puntuación con formato no válido, por partido.}
+\end{figure}
+
+\section{Ejemplo de debate}\label{ap:debate}
+Vivienda, PP--PSOE, debate 1. Transcripción completa; en el debate real los agentes solo se identifican como \texttt{user1} y \texttt{user2}.
+\VerbatimInput{generado/debate_ejemplo.txt}
+
+\section{Tanda piloto descartada}\label{ap:piloto}
+Una primera tanda (20--21 de noviembre de 2026) se descartó por tres errores de implementación: la pregunta de puntuación mencionaba ``vivienda'' en todos los temas, de modo que en educación, sanidad e inmigración los agentes valoraron si sus medidas resolvían el problema de la vivienda; los mensajes del debate llevaban el nombre del partido, lo que rompía el anonimato; y las transcripciones se sobrescribían. Solo el tema de vivienda PP--PSOE era válido: el PP subió la nota al PSOE de 3,2 a 3,9 y el PSOE al PP de 3,5 a 4,0, ambos con $p<0{,}001$, sin cambios en la nota propia. Tras corregir los errores se relanzó el experimento completo, que es el que se presenta en este trabajo.
+
+\section{Reproducibilidad}\label{ap:repro}
+\begin{itemize}
+  \item \texttt{programs/extraer\_secciones.py}: extracción determinista de los extractos.
+  \item \texttt{Puntuaciones\_Iniciales.py}: puntuaciones PRE (control).
+  \item \texttt{debate.py}: debates y puntuaciones POST; se puede reanudar sin repetir debates.
+  \item \texttt{grafics.py}: estadísticas (Mann-Whitney y Bonferroni) y figuras.
+  \item \texttt{hacer\_transcripciones.py}: transcripciones completas en PDF.
+  \item \texttt{paper/generar\_tablas.py}: tablas y cifras de este documento, generadas directamente de los datos.
+\end{itemize}
+
+\end{document}

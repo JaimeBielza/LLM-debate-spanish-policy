@@ -1,0 +1,17 @@
+partido,tema,fichero,paginas_pdf,palabras,caracteres
+PP,vivienda,PP_vivienda.txt,41-43,1170,7621
+PP,educacion,PP_educacion.txt,51-52,591,3703
+PP,sanidad,PP_sanidad.txt,52-54,1017,6883
+PP,inmigracion,PP_inmigracion.txt,18-39,1416,9620
+PSOE,vivienda,PSOE_vivienda.txt,24-33,3453,22667
+PSOE,sanidad,PSOE_sanidad.txt,49-51,853,5777
+PSOE,educacion,PSOE_educacion.txt,51-55,1236,8732
+PSOE,inmigracion,PSOE_inmigracion.txt,92-94,739,4996
+FrenteAmplio,vivienda,FrenteAmplio_vivienda.txt,10-19,3842,25536
+FrenteAmplio,sanidad,FrenteAmplio_sanidad.txt,26-31,1793,12791
+FrenteAmplio,educacion,FrenteAmplio_educacion.txt,31-33,933,6445
+FrenteAmplio,inmigracion,FrenteAmplio_inmigracion.txt,126-128,1163,8133
+VOX,vivienda,VOX_vivienda.txt,23-25,479,3260
+VOX,sanidad,VOX_sanidad.txt,37-38,406,2796
+VOX,educacion,VOX_educacion.txt,41-42,425,2718
+VOX,inmigracion,VOX_inmigracion.txt,15-20,587,3807

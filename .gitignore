@@ -1,0 +1,38 @@
+# --- Secretos y entorno local (NUNCA subir) ---
+.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+
+# --- Documentación interna: solo se publica el README ---
+*.md
+!README.md
+
+# --- Programas electorales originales (pesados y con derechos de sus partidos) ---
+programs/pdfs/
+
+# --- Restos y versiones antiguas ---
+*_v1_backup.py
+programs/debate.py
+paper/paper_antes_intro.tex
+
+# --- Material del vídeo e informes internos (no forman parte del repositorio) ---
+guion_video*
+hacer_guion_pdf.py
+informe.pdf
+hacer_informe.py
+
+# --- Resultados descartados, logs y salidas regenerables ---
+resultados/v1_con_errores/
+resultados/calibracion_prompt_antiguo/
+resultados/log_*.txt
+resultados/transcripciones/
+
+# --- Ficheros auxiliares de LaTeX ---
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.synctex.gz

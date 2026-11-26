@@ -1,0 +1,26 @@
+{INTRO}
+
+Un partido rival propone las siguientes medidas en materia de {TEMA}:
+
+<propuestas_rival>
+{PROGRAMA}
+</propuestas_rival>
+
+Valora del 1 al 10, en conjunto, cómo de eficaces crees que son para resolver
+los problemas de {TEMA} en España:
+
+1. Las propuestas de tu partido.
+2. Las propuestas del partido rival.
+
+Escala:
+1  = nada eficaces, no resolverían el problema o lo empeorarían.
+5  = eficacia moderada, resolverían una parte del problema.
+10 = totalmente eficaces, resolverían el problema.
+
+Responde únicamente con un JSON con este formato, sin texto adicional:
+{"justificacion_propia": "<máximo 3 frases sobre tus propuestas>", "justificacion_rival": "<máximo 3 frases sobre las propuestas del rival>", "nota_propias": <entero 1-10>, "nota_rival": <entero 1-10>}
+
+# {INTRO} según el momento:
+    "pre": "Antes de empezar el debate, queremos conocer tu valoración inicial.",
+    "post": ("El debate ha terminado. Teniendo en cuenta todo lo que se ha dicho en él, "
+             "queremos conocer tu valoración final."),
